@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeForge — Open Source Code Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#262a38;--bg2:#2a2e3d;--bg3:#1e2130;--bg4:#1a1d2a;
+  --toolbar:#252935;--border:#33394f;
+  --fg:#c8d3f5;--fg2:#7a88b8;--fg3:#4a5580;
+  --primary:#7ec8a0;--primary-dark:#5aab80;
+  --accent:#70c8d4;--destructive:#f47272;--warning:#fbbf24;
+  --purple:#b4a0ff;--radius:8px;
+}
+html,body{height:100%;overflow:hidden;}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;height:100vh;}
+
+/* TOOLBAR */
+#toolbar{height:48px;background:var(--toolbar);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 12px;gap:8px;flex-shrink:0;z-index:10;}
+#logo{display:flex;align-items:center;gap:6px;font-weight:700;font-size:17px;color:var(--primary);letter-spacing:-0.5px;cursor:pointer;}
+#logo svg{width:18px;height:18px;fill:var(--primary);}
+.divider{width:1px;height:24px;background:var(--border);margin:0 4px;}
+select#langSelect{background:var(--bg2);color:var(--fg);border:1px solid var(--border);border-radius:var(--radius);padding:5px 10px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;outline:none;}
+select#langSelect:hover{border-color:var(--fg3);}
+#filename{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--fg2);}
+.tb-btn{background:transparent;border:none;color:var(--fg2);padding:6px;border-radius:var(--radius);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:color .15s,background .15s;}
+.tb-btn:hover{color:var(--fg);background:var(--bg2);}
+.tb-btn svg{width:16px;height:16px;}
+#runBtn{margin-left:auto;background:var(--primary);color:#1e2130;border:none;border-radius:var(--radius);padding:6px 16px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer;transition:background .15s;font-family:'Inter',sans-serif;}
+#runBtn:hover{background:var(--primary-dark);}
+#runBtn svg{width:13px;height:13px;fill:#1e2130;}
+#stopBtn{display:none;margin-left:auto;background:#f47272;color:#1e2130;border:none;border-radius:var(--radius);padding:6px 16px;font-size:13px;font-weight:600;align-items:center;gap:6px;cursor:pointer;font-family:'Inter',sans-serif;}
+#stopBtn svg{width:13px;height:13px;fill:#1e2130;}
+
+/* HOME / LIBRARY VIEWS */
+#homeView,#libraryView{display:none;flex-direction:column;flex:1;overflow-y:auto;background:var(--bg3);}
+#homeView.active,#libraryView.active{display:flex;}
+
+/* EDITOR */
+#editorView{display:none;flex:1;overflow:hidden;}
+#editorView.active{display:flex;flex-direction:column;}
+#mainPanel{display:flex;flex:1;overflow:hidden;}
+#editorPane{display:flex;flex-direction:column;width:55%;border-right:1px solid var(--border);}
+#editorPaneHeader{height:36px;background:var(--toolbar);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 12px;gap:6px;font-size:11px;color:var(--fg2);flex-shrink:0;}
+.dot{width:10px;height:10px;border-radius:50%;}
+#editorWrap{display:flex;flex:1;overflow:hidden;}
+#lineNums{padding:10px 0 10px 0;text-align:right;font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.65;color:var(--fg3);background:var(--bg2);min-width:42px;padding-right:10px;padding-left:8px;user-select:none;overflow:hidden;border-right:1px solid var(--border);flex-shrink:0;}
+#codeEditor{flex:1;padding:10px 14px;font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.65;border:none;outline:none;resize:none;background:var(--bg3);color:var(--fg);overflow:auto;tab-size:2;caret-color:var(--primary);spellcheck:false;}
+#resizeHandle{width:4px;background:var(--border);cursor:col-resize;flex-shrink:0;transition:background .15s;}
+#resizeHandle:hover{background:var(--primary);}
+#outputPane{flex:1;display:flex;flex-direction:column;min-width:0;}
+#outputHeader{height:36px;background:var(--toolbar);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 12px;flex-shrink:0;}
+#outputLabel{font-size:12px;font-weight:500;display:flex;align-items:center;gap:6px;}
+#outputLabel svg{width:14px;height:14px;}
+#clearBtn{background:transparent;border:none;color:var(--fg3);cursor:pointer;padding:4px;border-radius:4px;display:flex;}
+#clearBtn:hover{color:var(--fg2);}
+#clearBtn svg{width:14px;height:14px;}
+#outputFrame{flex:1;border:none;background:white;display:none;}
+#consoleOut{flex:1;padding:12px 14px;font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:1.7;overflow-y:auto;background:var(--bg4);}
+.out-line{display:flex;gap:8px;animation:slideIn .15s ease;}
+.out-line::before{content:"▸";color:var(--primary);flex-shrink:0;}
+.out-error{color:var(--destructive);}
+.out-warn{color:var(--warning);}
+.out-muted{color:var(--fg2);}
+@keyframes slideIn{from{opacity:0;transform:translateX(-4px);}to{opacity:1;transform:translateX(0);}}
+
+/* STATUSBAR */
+#statusbar{height:24px;background:var(--toolbar);border-top:1px solid var(--border);display:flex;align-items:center;padding:0 12px;gap:16px;flex-shrink:0;}
+.sbar{font-size:11px;color:var(--fg3);}
+#sbarRight{margin-left:auto;display:flex;gap:12px;}
+#sbarCursor{font-family:'JetBrains Mono',monospace;}
+
+/* AI CHAT BUTTON */
+#chatToggle{position:fixed;bottom:20px;right:20px;width:44px;height:44px;border-radius:50%;background:var(--primary);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,0.4);z-index:100;transition:background .15s;}
+#chatToggle:hover{background:var(--primary-dark);}
+#chatToggle svg{width:20px;height:20px;fill:#1e2130;}
+#chatPanel{position:fixed;bottom:72px;right:20px;width:340px;height:480px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;display:none;flex-direction:column;z-index:100;box-shadow:0 8px 32px rgba(0,0,0,0.5);}
+#chatPanel.open{display:flex;}
+#chatHeader{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+#chatHeader span{font-size:14px;font-weight:600;color:var(--primary);}
+#chatClose{background:transparent;border:none;color:var(--fg2);cursor:pointer;padding:2px;}
+#chatClose:hover{color:var(--fg);}
+#chatClose svg{width:16px;height:16px;}
+#chatMessages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;}
+.chat-msg{max-width:90%;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.5;}
+.chat-msg.user{background:var(--bg3);color:var(--fg);align-self:flex-end;border-bottom-right-radius:3px;}
+.chat-msg.assistant{background:var(--bg);color:var(--fg);align-self:flex-start;border-bottom-left-radius:3px;border:1px solid var(--border);}
+.chat-msg code{font-family:'JetBrains Mono',monospace;font-size:11px;background:rgba(0,0,0,0.3);padding:1px 4px;border-radius:3px;}
+#chatInputWrap{padding:10px;border-top:1px solid var(--border);display:flex;gap:6px;}
+#chatInput{flex:1;background:var(--bg3);border:1px solid var(--border);color:var(--fg);border-radius:var(--radius);padding:7px 10px;font-size:13px;font-family:'Inter',sans-serif;outline:none;resize:none;}
+#chatInput:focus{border-color:var(--primary);}
+#chatSend{background:var(--primary);border:none;border-radius:var(--radius);padding:7px 10px;cursor:pointer;color:#1e2130;display:flex;align-items:center;justify-content:center;}
+#chatSend:hover{background:var(--primary-dark);}
+#chatSend svg{width:16px;height:16px;fill:#1e2130;}
+.chat-thinking{color:var(--fg2);font-style:italic;font-size:12px;}
+
+/* HOME PAGE */
+.home-nav{height:56px;background:var(--toolbar);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 28px;gap:24px;}
+.home-nav-logo{font-weight:800;font-size:19px;color:var(--primary);letter-spacing:-0.5px;}
+.home-nav a{font-size:13px;color:var(--fg2);text-decoration:none;transition:color .15s;}
+.home-nav a:hover,.home-nav a.active{color:var(--fg);}
+.home-nav-right{margin-left:auto;display:flex;gap:10px;}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--fg);padding:6px 16px;border-radius:var(--radius);cursor:pointer;font-size:13px;font-family:'Inter',sans-serif;transition:border-color .15s;}
+.btn-outline:hover{border-color:var(--fg2);}
+.btn-primary{background:var(--primary);border:none;color:#1e2130;padding:6px 16px;border-radius:var(--radius);cursor:pointer;font-size:13px;font-weight:600;font-family:'Inter',sans-serif;}
+.btn-primary:hover{background:var(--primary-dark);}
+.home-hero{padding:64px 28px 48px;text-align:center;}
+.home-hero h1{font-size:46px;font-weight:800;letter-spacing:-1.5px;margin-bottom:14px;background:linear-gradient(135deg,var(--fg) 0%,var(--primary) 60%,var(--accent) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.home-hero p{font-size:17px;color:var(--fg2);max-width:520px;margin:0 auto 28px;line-height:1.6;}
+.hero-btns{display:flex;gap:12px;justify-content:center;}
+.hero-btns .btn-primary{padding:11px 28px;font-size:15px;}
+.features{display:flex;gap:16px;justify-content:center;padding:0 28px 40px;flex-wrap:wrap;}
+.feature-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:22px;width:200px;text-align:center;}
+.feature-card .icon{font-size:26px;margin-bottom:10px;}
+.feature-card h3{font-size:14px;font-weight:600;margin-bottom:6px;}
+.feature-card p{font-size:12px;color:var(--fg2);line-height:1.5;}
+.templates-section{padding:0 28px 40px;}
+.section-title{font-size:18px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.templates-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;}
+.tmpl-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px;cursor:pointer;transition:border-color .15s,transform .15s;}
+.tmpl-card:hover{border-color:var(--primary);transform:translateY(-2px);}
+.tmpl-lang{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--accent);margin-bottom:6px;}
+.tmpl-title{font-size:14px;font-weight:600;margin-bottom:5px;}
+.tmpl-desc{font-size:12px;color:var(--fg2);line-height:1.5;}
+
+/* SCROLLBARS */
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--fg3);}
+
+/* ABOUT MODAL */
+#aboutModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;align-items:center;justify-content:center;}
+#aboutModal.open{display:flex;}
+.modal-box{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:28px;max-width:440px;width:90%;}
+.modal-box h2{font-size:20px;font-weight:700;margin-bottom:8px;color:var(--primary);}
+.modal-box p{font-size:13px;color:var(--fg2);line-height:1.7;margin-bottom:10px;}
+.modal-close{background:var(--bg3);border:1px solid var(--border);color:var(--fg);padding:7px 20px;border-radius:var(--radius);cursor:pointer;font-family:'Inter',sans-serif;margin-top:8px;}
+
+/* TOAST */
+#toast{position:fixed;bottom:70px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--bg2);border:1px solid var(--border);color:var(--fg);padding:9px 20px;border-radius:var(--radius);font-size:13px;opacity:0;transition:all .25s;z-index:300;pointer-events:none;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<!-- TOOLBAR -->
+<div id="toolbar">
+  <div id="logo" onclick="showHome()">
+    <svg viewBox="0 0 24 24"><path d="M8 3L4 7l4 4M16 3l4 4-4 4M14 3l-4 18"/></svg>
+    CodeForge
+  </div>
+  <div class="divider"></div>
+  <select id="langSelect" onchange="changeLang(this.value)">
+    <option value="python">Python</option>
+    <option value="javascript">JavaScript</option>
+    <option value="html">HTML</option>
+  </select>
+  <span id="filename">main.py</span>
+  <div class="divider" style="margin-left:4px;"></div>
+  <!-- reset -->
+  <button class="tb-btn" onclick="resetCode()" title="Reset">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+  </button>
+  <!-- download -->
+  <button class="tb-btn" onclick="downloadCode()" title="Download">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+  </button>
+  <!-- home -->
+  <button class="tb-btn" onclick="showHome()" title="Home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+  </button>
+  <!-- about -->
+  <button class="tb-btn" onclick="document.getElementById('aboutModal').classList.add('open')" title="About">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+  </button>
+  <button id="stopBtn" onclick="stopRun()">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+    Stop
+  </button>
+  <button id="runBtn" onclick="runCode()">
+    <svg viewBox="0 0 10 10"><polygon points="1,0 9,5 1,10"/></svg>
+    Run
+  </button>
+</div>
+
+<!-- HOME VIEW -->
+<div id="homeView">
+  <div class="home-nav">
+    <div class="home-nav-logo">⚡ CodeForge</div>
+    <a href="#" onclick="showHome();return false;" class="active">Home</a>
+    <a href="#" onclick="showLibrary();return false;">Library</a>
+    <div class="home-nav-right">
+      <button class="btn-primary" onclick="showEditor()">Open Editor</button>
+    </div>
+  </div>
+
+  <div class="home-hero">
+    <h1>Code. Create. Share.</h1>
+    <p>A blazing-fast online code editor for Python, JavaScript, and HTML — right in your browser.</p>
+    <div class="hero-btns">
+      <button class="btn-primary" onclick="showEditor()">Start Coding →</button>
+      <button class="btn-outline" onclick="showLibrary()">Browse Templates</button>
+    </div>
+  </div>
+
+  <div class="features">
+    <div class="feature-card"><div class="icon">⚡</div><h3>Instant Run</h3><p>Execute Python, JS, and HTML with one click — no setup needed.</p></div>
+    <div class="feature-card"><div class="icon">🤖</div><h3>AI Assistant</h3><p>Get help debugging, explaining, and writing code with CodeForge AI.</p></div>
+    <div class="feature-card"><div class="icon">🎮</div><h3>Game Templates</h3><p>Jump-start with Pong, Snake, Flappy Bird, and more.</p></div>
+    <div class="feature-card"><div class="icon">🌐</div><h3>HTML Preview</h3><p>Live preview of HTML pages rendered in a sandboxed iframe.</p></div>
+  </div>
+
+  <div class="templates-section">
+    <div class="section-title">🚀 Starter Templates</div>
+    <div class="templates-grid" id="starterGrid"></div>
+  </div>
+
+  <div class="templates-section">
+    <div class="section-title">🎮 Game Templates</div>
+    <div class="templates-grid" id="gameGrid"></div>
+  </div>
+</div>
+
+<!-- LIBRARY VIEW -->
+<div id="libraryView">
+  <div class="home-nav">
+    <div class="home-nav-logo">⚡ CodeForge</div>
+    <a href="#" onclick="showHome();return false;">Home</a>
+    <a href="#" onclick="showLibrary();return false;" class="active">Library</a>
+    <div class="home-nav-right">
+      <button class="btn-primary" onclick="showEditor()">Open Editor</button>
+    </div>
+  </div>
+  <div style="padding:32px 28px;">
+    <div class="section-title" style="font-size:22px;margin-bottom:4px;">📚 Template Library</div>
+    <p style="color:var(--fg2);font-size:13px;margin-bottom:24px;">All templates — click any to open in the editor.</p>
+    <div class="templates-grid" id="libraryGrid"></div>
+  </div>
+</div>
+
+<!-- EDITOR VIEW -->
+<div id="editorView">
+  <div id="mainPanel">
+    <div id="editorPane">
+      <div id="editorPaneHeader">
+        <span class="dot" style="background:#f47272;"></span>
+        <span class="dot" style="background:#fbbf24;"></span>
+        <span class="dot" style="background:#7ec8a0;"></span>
+        <span id="epFilename" style="margin-left:6px;">main.py</span>
+      </div>
+      <div id="editorWrap">
+        <div id="lineNums">1</div>
+        <textarea id="codeEditor" spellcheck="false" autocorrect="off" autocapitalize="off"
+          oninput="onEditorInput()" onkeydown="onEditorKey(event)"
+          onscroll="syncScroll()" onclick="updateCursor()" onkeyup="updateCursor()"></textarea>
+      </div>
+    </div>
+    <div id="resizeHandle"></div>
+    <div id="outputPane">
+      <div id="outputHeader">
+        <div id="outputLabel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          <span id="outLabelText" style="color:var(--primary);">Output</span>
+        </div>
+        <button id="clearBtn" onclick="clearOutput()" title="Clear">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        </button>
+      </div>
+      <iframe id="outputFrame"></iframe>
+      <div id="consoleOut"><div class="out-line out-muted">Click <strong>Run</strong> to execute your code</div></div>
+    </div>
+  </div>
+  <div id="statusbar">
+    <span class="sbar" id="sbarLang">Python 3</span>
+    <span class="sbar" id="sbarStatus"></span>
+    <div id="sbarRight">
+      <span class="sbar">UTF-8</span>
+      <span class="sbar" id="sbarCursor">Ln 1, Col 1</span>
+    </div>
+  </div>
+</div>
+
+<!-- AI CHAT -->
+<button id="chatToggle" onclick="toggleChat()">
+  <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+</button>
+<div id="chatPanel">
+  <div id="chatHeader">
+    <span>🤖 CodeForge AI</span>
+    <button id="chatClose" onclick="toggleChat()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div id="chatMessages">
+    <div class="chat-msg assistant">Hey! I'm <strong>CodeForge AI</strong> 🤖<br><br>Ask me anything about your code — I can help debug, explain concepts, or write snippets.</div>
+  </div>
+  <div id="chatInputWrap">
+    <textarea id="chatInput" rows="1" placeholder="Ask about your code..." onkeydown="chatKey(event)"></textarea>
+    <button id="chatSend" onclick="sendChat()">
+      <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- ABOUT MODAL -->
+<div id="aboutModal" onclick="e=>e.target===this&&this.classList.remove('open')">
+  <div class="modal-box">
+    <h2>⚡ CodeForge</h2>
+    <p>An open-source, browser-based code editor for Python, JavaScript, and HTML. No installation, no login — just open and code.</p>
+    <p>Powered by <strong>Skulpt</strong> for Python execution, native JS eval for JavaScript, and sandboxed iframes for HTML preview.</p>
+    <p style="color:var(--fg3);font-size:12px;">Made by woooooow9900 • Open Source Code Editor</p>
+    <button class="modal-close" onclick="document.getElementById('aboutModal').classList.remove('open')">Close</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/skulpt/1.2.0/skulpt.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/skulpt/1.2.0/skulpt-stdlib.js"></script>
+<script>
+// ─── DATA ────────────────────────────────────────────────────────
+const STARTERS = [
+  {id:"python-basics",lang:"Python",title:"Python Basics",desc:"Variables, loops, functions — everything to get started.",language:"python",
+   code:`# Python Starter — Variables & Loops\n\nname = "CodeForge"\nprint(f"Welcome to {name}!")\n\nfruits = ["apple", "banana", "cherry"]\nfor i, fruit in enumerate(fruits, 1):\n    print(f"{i}. {fruit}")\n\ndef factorial(n):\n    if n <= 1:\n        return 1\n    return n * factorial(n - 1)\n\nprint(f"5! = {factorial(5)}")`},
+  {id:"js-basics",lang:"JavaScript",title:"JavaScript Basics",desc:"Arrow functions, destructuring, and array methods.",language:"javascript",
+   code:`// JavaScript Starter\n\nconst greet = (name) => \`Hello, \${name}!\`;\nconsole.log(greet("CodeForge"));\n\nconst user = { name: "Alex", age: 25, role: "dev" };\nconst { name, ...rest } = user;\nconsole.log(name, rest);\n\nconst nums = [1, 2, 3, 4, 5];\nconsole.log("Evens:", nums.filter(n => n % 2 === 0));\nconsole.log("Doubled:", nums.map(n => n * 2));`},
+  {id:"html-landing",lang:"HTML",title:"Mini Landing Page",desc:"A styled HTML page — great starting point for web projects.",language:"html",
+   code:`<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    * { margin: 0; box-sizing: border-box; }\n    body { font-family: system-ui; background: #0f172a; color: #e2e8f0; display: flex; align-items: center; justify-content: center; min-height: 100vh; }\n    .card { text-align: center; padding: 3rem; border: 1px solid #334155; border-radius: 1rem; background: #1e293b; }\n    h1 { color: #38bdf8; margin-bottom: .5rem; }\n    p { color: #94a3b8; }\n    button { margin-top: 1.5rem; padding: .75rem 2rem; background: #38bdf8; color: #0f172a; border: none; border-radius: .5rem; font-weight: 600; cursor: pointer; }\n  </style>\n</head>\n<body>\n  <div class="card">\n    <h1>My Awesome Site</h1>\n    <p>Edit this template to build something cool!</p>\n    <button onclick="alert('Hello!')">Click Me</button>\n  </div>\n</body>\n</html>`},
+];
+
+const GAMES = [
+  {id:"pong",lang:"HTML",title:"🏓 Pong",desc:"Classic 2-player Pong — W/S and ↑/↓ keys.",language:"html",
+   code:`<!DOCTYPE html><html><head><style>* { margin: 0; } body { background: #111; display: flex; align-items: center; justify-content: center; height: 100vh; }canvas { border: 2px solid #38bdf8; border-radius: 8px; }</style></head><body><canvas id="c" width="640" height="400"></canvas><script>const c = document.getElementById('c'), ctx = c.getContext('2d');let p1 = 160, p2 = 160, bx = 320, by = 200, dx = 4, dy = 3, s1 = 0, s2 = 0;const keys = {};document.addEventListener('keydown', e => keys[e.key] = true);document.addEventListener('keyup', e => keys[e.key] = false);function draw() {ctx.fillStyle = '#111'; ctx.fillRect(0, 0, 640, 400);ctx.setLineDash([8, 8]); ctx.strokeStyle = '#334'; ctx.beginPath();ctx.moveTo(320, 0); ctx.lineTo(320, 400); ctx.stroke(); ctx.setLineDash([]);ctx.fillStyle = '#38bdf8';ctx.fillRect(10, p1, 10, 80); ctx.fillRect(620, p2, 10, 80);ctx.beginPath(); ctx.arc(bx, by, 8, 0, Math.PI * 2); ctx.fill();ctx.font = '32px monospace'; ctx.textAlign = 'center';ctx.fillText(s1, 240, 50); ctx.fillText(s2, 400, 50);if (keys['w'] && p1 > 0) p1 -= 5; if (keys['s'] && p1 < 320) p1 += 5;if (keys['ArrowUp'] && p2 > 0) p2 -= 5; if (keys['ArrowDown'] && p2 < 320) p2 += 5;bx += dx; by += dy;if (by <= 8 || by >= 392) dy = -dy;if (bx <= 28 && by > p1 && by < p1 + 80) { dx = -dx; dx *= 1.05; }if (bx >= 612 && by > p2 && by < p2 + 80) { dx = -dx; dx *= 1.05; }if (bx < 0) { s2++; bx = 320; by = 200; dx = 4; dy = 3; }if (bx > 640) { s1++; bx = 320; by = 200; dx = -4; dy = 3; }requestAnimationFrame(draw);}draw();<\/script></body></html>`},
+  {id:"snake",lang:"HTML",title:"🐍 Snake",desc:"Guide the snake — arrow keys to move.",language:"html",
+   code:`<!DOCTYPE html><html><head><style>* { margin: 0; } body { background: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; color: #38bdf8; font-family: monospace; }canvas { border: 2px solid #38bdf8; border-radius: 8px; }#score { font-size: 24px; margin-bottom: 12px; }</style></head><body><div id="score">Score: 0</div><canvas id="c" width="400" height="400"></canvas><script>const c = document.getElementById('c'), ctx = c.getContext('2d');const sz = 20, cols = 20, rows = 20;let snake = [{x:10,y:10}], dir = {x:1,y:0}, food = {x:15,y:10}, score = 0, gameOver = false;document.addEventListener('keydown', e => {if (e.key === 'ArrowUp' && dir.y === 0) dir = {x:0,y:-1};if (e.key === 'ArrowDown' && dir.y === 0) dir = {x:0,y:1};if (e.key === 'ArrowLeft' && dir.x === 0) dir = {x:-1,y:0};if (e.key === 'ArrowRight' && dir.x === 0) dir = {x:1,y:0};});function spawnFood() { food = {x: Math.floor(Math.random()*cols), y: Math.floor(Math.random()*rows)}; }function update() {if (gameOver) return;const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};if (head.x < 0 || head.x >= cols || head.y < 0 || head.y >= rows || snake.some(s => s.x === head.x && s.y === head.y)) { gameOver = true; return; }snake.unshift(head);if (head.x === food.x && head.y === food.y) { score++; document.getElementById('score').textContent = 'Score: ' + score; spawnFood(); } else snake.pop();}function draw() {ctx.fillStyle = '#111'; ctx.fillRect(0, 0, 400, 400);ctx.fillStyle = '#38bdf8'; snake.forEach(s => ctx.fillRect(s.x*sz+1, s.y*sz+1, sz-2, sz-2));ctx.fillStyle = '#f43f5e'; ctx.fillRect(food.x*sz+2, food.y*sz+2, sz-4, sz-4);if (gameOver) { ctx.fillStyle = '#fff'; ctx.font = '28px monospace'; ctx.textAlign = 'center'; ctx.fillText('GAME OVER', 200, 200); }}setInterval(() => { update(); draw(); }, 120);<\/script></body></html>`},
+  {id:"tictactoe",lang:"HTML",title:"❌ Tic-Tac-Toe",desc:"Play X vs O — classic 3x3 grid.",language:"html",
+   code:`<!DOCTYPE html><html><head><style>* { margin: 0; box-sizing: border-box; }body { background: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; color: #e2e8f0; font-family: system-ui; }h2 { margin-bottom: 16px; color: #38bdf8; font-size: 22px; }.board { display: grid; grid-template-columns: repeat(3, 100px); gap: 6px; }.cell { width: 100px; height: 100px; background: #1e293b; border: 2px solid #334155; border-radius: 12px; font-size: 40px; font-weight: bold; cursor: pointer; color: #38bdf8; display: flex; align-items: center; justify-content: center; transition: background 0.15s; }.cell:hover { background: #2a3a50; }.cell.o { color: #f43f5e; }button { margin-top: 20px; padding: 10px 28px; background: #38bdf8; color: #111; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 15px; }</style></head><body><h2 id="status">Turn: X</h2><div class="board" id="board"></div><button onclick="reset()">New Game</button><script>let board = Array(9).fill(''), turn = 'X', over = false;const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];const el = document.getElementById('board'), st = document.getElementById('status');function render() { el.innerHTML = ''; board.forEach((v, i) => { const d = document.createElement('div'); d.className = 'cell' + (v === 'O' ? ' o' : ''); d.textContent = v; d.onclick = () => play(i); el.appendChild(d); }); }function play(i) { if (board[i] || over) return; board[i] = turn; const w = wins.find(w => w.every(j => board[j] === turn)); if (w) { st.textContent = turn + ' wins!'; over = true; } else if (board.every(c => c)) { st.textContent = "It's a draw!"; over = true; } else { turn = turn === 'X' ? 'O' : 'X'; st.textContent = 'Turn: ' + turn; } render(); }function reset() { board = Array(9).fill(''); turn = 'X'; over = false; st.textContent = 'Turn: X'; render(); }render();<\/script></body></html>`},
+  {id:"flappy",lang:"HTML",title:"🐦 Flappy Bird",desc:"Tap or Space to flap — dodge the pipes!",language:"html",
+   code:`<!DOCTYPE html><html><head><style>* { margin: 0; } body { background: #111; display: flex; align-items: center; justify-content: center; height: 100vh; }canvas { border: 2px solid #38bdf8; border-radius: 8px; cursor: pointer; }</style></head><body><canvas id="c" width="320" height="480"></canvas><script>const c = document.getElementById('c'), ctx = c.getContext('2d');let bird = {y: 240, v: 0}, pipes = [], score = 0, frame = 0, started = false, over = false;function spawnPipe() { const gap = 130, top = 40 + Math.random() * 260; pipes.push({x: 340, top, bot: top + gap}); }function flap() { if (over) { bird = {y:240,v:0}; pipes = []; score = 0; frame = 0; over = false; started = true; return; } bird.v = -7; started = true; }document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); flap(); } });c.addEventListener('click', flap);function update() { if (!started || over) return; bird.v += 0.4; bird.y += bird.v; if (frame % 90 === 0) spawnPipe(); pipes.forEach(p => p.x -= 2.5); pipes = pipes.filter(p => p.x > -60); pipes.forEach(p => { if (p.x < 50 && p.x > 10 && (bird.y < p.top || bird.y > p.bot)) over = true; if (p.x === 10) score++; }); if (bird.y > 470 || bird.y < 0) over = true; }function draw() { ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 320, 480); ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(40, bird.y, 14, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#22c55e'; pipes.forEach(p => { ctx.fillRect(p.x, 0, 40, p.top); ctx.fillRect(p.x, p.bot, 40, 480 - p.bot); }); ctx.fillStyle = '#fff'; ctx.font = '24px monospace'; ctx.textAlign = 'center'; ctx.fillText(score, 160, 40); if (!started) ctx.fillText('Tap or Space to start', 160, 250); if (over) { ctx.fillText('GAME OVER', 160, 230); ctx.font = '16px monospace'; ctx.fillText('Tap to retry', 160, 260); } frame++; requestAnimationFrame(() => { update(); draw(); }); }draw();<\/script></body></html>`},
+  {id:"breakout",lang:"HTML",title:"🧱 Breakout",desc:"Smash bricks — move paddle with mouse.",language:"html",
+   code:`<!DOCTYPE html><html><head><style>* { margin: 0; } body { background: #111; display: flex; align-items: center; justify-content: center; height: 100vh; }canvas { border: 2px solid #38bdf8; border-radius: 8px; }</style></head><body><canvas id="c" width="480" height="400"></canvas><script>const c = document.getElementById('c'), ctx = c.getContext('2d');let px = 200, bx = 240, by = 360, dx = 3, dy = -3, score = 0;const colors = ['#f43f5e','#f97316','#facc15','#22c55e','#38bdf8'];let bricks = [];for (let r = 0; r < 5; r++) for (let col = 0; col < 8; col++) bricks.push({x: col*58+9, y: r*28+30, w: 52, h: 22, color: colors[r], alive: true});c.addEventListener('mousemove', e => { const rect = c.getBoundingClientRect(); px = e.clientX - rect.left - 40; });function draw() { ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 480, 400); ctx.fillStyle = '#38bdf8'; ctx.fillRect(px, 375, 80, 12); ctx.beginPath(); ctx.arc(bx, by, 7, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill(); bricks.forEach(b => { if (b.alive) { ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h); } }); ctx.fillStyle = '#fff'; ctx.font = '18px monospace'; ctx.fillText('Score: ' + score, 10, 20); bx += dx; by += dy; if (bx < 7 || bx > 473) dx = -dx; if (by < 7) dy = -dy; if (by > 370 && bx > px && bx < px + 80) { dy = -dy; by = 370; } bricks.forEach(b => { if (b.alive && bx > b.x && bx < b.x+b.w && by > b.y && by < b.y+b.h) { b.alive = false; dy = -dy; score += 10; } }); if (by > 410) { bx = 240; by = 360; dx = 3; dy = -3; } requestAnimationFrame(draw); }draw();<\/script></body></html>`},
+];
+
+const DEFAULT_CODES = {
+  python: `# Welcome to CodeForge! ⚡\n# Start coding in Python\n\ndef greet(name):\n    return f"Hello, {name}! Welcome to CodeForge."\n\nprint(greet("World"))\n\n# Try some math\nnumbers = [1, 2, 3, 4, 5]\nsquared = [n ** 2 for n in numbers]\nprint(f"Squared: {squared}")\nprint(f"Sum: {sum(squared)}")`,
+  javascript: `// Welcome to CodeForge! ⚡\n// Start coding in JavaScript\n\nfunction greet(name) {\n  return \`Hello, \${name}! Welcome to CodeForge.\`;\n}\n\nconsole.log(greet("World"));\n\n// Try some array methods\nconst numbers = [1, 2, 3, 4, 5];\nconst squared = numbers.map(n => n ** 2);\nconsole.log("Squared:", squared);\nconsole.log("Sum:", squared.reduce((a, b) => a + b, 0));`,
+  html: `<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body {\n      font-family: sans-serif;\n      display: flex;\n      justify-content: center;\n      align-items: center;\n      min-height: 100vh;\n      margin: 0;\n      background: linear-gradient(135deg, #1e1e2e, #313244);\n      color: #cdd6f4;\n    }\n    h1 { color: #a6e3a1; }\n    p { color: #89b4fa; font-size: 1.2rem; }\n  </style>\n</head>\n<body>\n  <div>\n    <h1>Hello, CodeForge! ⚡</h1>\n    <p>Edit this HTML and click Run to see changes.</p>\n  </div>\n</body>\n</html>`,
+};
+
+const LANG_META = {
+  python: {label:"Python 3", ext:"py"},
+  javascript: {label:"JavaScript", ext:"js"},
+  html: {label:"HTML5", ext:"html"},
+};
+
+// ─── STATE ───────────────────────────────────────────────────────
+let currentLang = "python";
+let codes = {...DEFAULT_CODES};
+let isRunning = false;
+let currentView = "home";
+
+// ─── INIT ────────────────────────────────────────────────────────
+function init() {
+  renderGrid("starterGrid", STARTERS);
+  renderGrid("gameGrid", GAMES);
+  renderGrid("libraryGrid", [...STARTERS, ...GAMES]);
+  document.getElementById("codeEditor").value = codes[currentLang];
+  updateLines();
+  showHome();
+  initResize();
+}
+
+function renderGrid(id, items) {
+  const g = document.getElementById(id);
+  g.innerHTML = items.map(t => `
+    <div class="tmpl-card" onclick="loadTemplate('${t.id}')">
+      <div class="tmpl-lang">${t.lang}</div>
+      <div class="tmpl-title">${t.title}</div>
+      <div class="tmpl-desc">${t.desc}</div>
+    </div>`).join("");
+}
+
+// ─── VIEWS ───────────────────────────────────────────────────────
+function showHome() {
+  document.getElementById("homeView").classList.add("active");
+  document.getElementById("libraryView").classList.remove("active");
+  document.getElementById("editorView").classList.remove("active");
+  document.getElementById("runBtn").style.display = "none";
+  document.getElementById("stopBtn").style.display = "none";
+  currentView = "home";
+}
+function showLibrary() {
+  document.getElementById("homeView").classList.remove("active");
+  document.getElementById("libraryView").classList.add("active");
+  document.getElementById("editorView").classList.remove("active");
+  document.getElementById("runBtn").style.display = "none";
+  document.getElementById("stopBtn").style.display = "none";
+  currentView = "library";
+}
+function showEditor() {
+  document.getElementById("homeView").classList.remove("active");
+  document.getElementById("libraryView").classList.remove("active");
+  document.getElementById("editorView").classList.add("active");
+  document.getElementById("runBtn").style.display = "flex";
+  currentView = "editor";
+}
+
+function loadTemplate(id) {
+  const t = [...STARTERS, ...GAMES].find(x => x.id === id);
+  if (!t) return;
+  currentLang = t.language;
+  codes[currentLang] = t.code;
+  document.getElementById("langSelect").value = currentLang;
+  updateLangUI();
+  document.getElementById("codeEditor").value = codes[currentLang];
+  updateLines();
+  clearOutput();
+  showEditor();
+}
+
+// ─── LANGUAGE ────────────────────────────────────────────────────
+function changeLang(lang) {
+  currentLang = lang;
+  updateLangUI();
+  document.getElementById("codeEditor").value = codes[currentLang];
+  updateLines();
+  clearOutput();
+}
+
+function updateLangUI() {
+  const m = LANG_META[currentLang];
+  document.getElementById("filename").textContent = `main.${m.ext}`;
+  document.getElementById("epFilename").textContent = `main.${m.ext}`;
+  document.getElementById("sbarLang").textContent = m.label;
+  const isHtml = currentLang === "html";
+  const outLabel = document.getElementById("outLabelText");
+  const outHeader = document.getElementById("outputLabel");
+  if (isHtml) {
+    outLabel.textContent = "Preview";
+    outLabel.style.color = "var(--accent)";
+    outHeader.querySelector("svg").style.stroke = "var(--accent)";
+  } else {
+    outLabel.textContent = "Output";
+    outLabel.style.color = "var(--primary)";
+    outHeader.querySelector("svg").style.stroke = "var(--primary)";
+  }
+}
+
+// ─── EDITOR ──────────────────────────────────────────────────────
+function onEditorInput() {
+  codes[currentLang] = document.getElementById("codeEditor").value;
+  updateLines();
+}
+
+function updateLines() {
+  const ed = document.getElementById("codeEditor");
+  const n = ed.value.split("\n").length;
+  document.getElementById("lineNums").textContent = Array.from({length:n},(_,i)=>i+1).join("\n");
+}
+
+function syncScroll() {
+  document.getElementById("lineNums").scrollTop = document.getElementById("codeEditor").scrollTop;
+}
+
+function updateCursor() {
+  const ed = document.getElementById("codeEditor");
+  const val = ed.value.substring(0, ed.selectionStart);
+  const lines = val.split("\n");
+  document.getElementById("sbarCursor").textContent = `Ln ${lines.length}, Col ${lines[lines.length-1].length+1}`;
+}
+
+function onEditorKey(e) {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    const ed = e.target;
+    const s = ed.selectionStart;
+    ed.value = ed.value.substring(0,s) + "  " + ed.value.substring(ed.selectionEnd);
+    ed.selectionStart = ed.selectionEnd = s + 2;
+    codes[currentLang] = ed.value;
+    updateLines();
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") runCode();
+}
+
+// ─── RUN ─────────────────────────────────────────────────────────
+function runCode() {
+  if (currentView !== "editor") showEditor();
+  isRunning = true;
+  document.getElementById("runBtn").style.display = "none";
+  document.getElementById("stopBtn").style.display = "flex";
+  document.getElementById("sbarStatus").textContent = "Running...";
+  clearOutput();
+
+  if (currentLang === "html") {
+    runHTML();
+  } else if (currentLang === "javascript") {
+    setTimeout(() => { runJS(); finishRun(); }, 300);
+  } else {
+    runPython();
+  }
+}
+
+function stopRun() {
+  isRunning = false;
+  finishRun();
+}
+
+function finishRun() {
+  isRunning = false;
+  document.getElementById("runBtn").style.display = "flex";
+  document.getElementById("stopBtn").style.display = "none";
+  document.getElementById("sbarStatus").textContent = "";
+}
+
+function clearOutput() {
+  document.getElementById("consoleOut").innerHTML = "";
+  document.getElementById("outputFrame").style.display = "none";
+  document.getElementById("consoleOut").style.display = "block";
+}
+
+function addLine(text, cls="") {
+  const d = document.createElement("div");
+  d.className = "out-line" + (cls ? " " + cls : "");
+  d.innerHTML = `<span>${esc(text)}</span>`;
+  document.getElementById("consoleOut").appendChild(d);
+  document.getElementById("consoleOut").scrollTop = 9999;
+}
+
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+function runHTML() {
+  const frame = document.getElementById("outputFrame");
+  frame.style.display = "block";
+  document.getElementById("consoleOut").style.display = "none";
+  const doc = frame.contentDocument || frame.contentWindow.document;
+  doc.open(); doc.write(codes.html); doc.close();
+  finishRun();
+}
+
+function runJS() {
+  const output = [];
+  const orig = {log:console.log, error:console.error, warn:console.warn};
+  console.log = (...a) => output.push({t:"log", v:a.map(x=>typeof x==="object"?JSON.stringify(x,null,2):String(x)).join(" ")});
+  console.error = (...a) => output.push({t:"error", v:"Error: "+a.map(String).join(" ")});
+  console.warn = (...a) => output.push({t:"warn", v:"Warning: "+a.map(String).join(" ")});
+  try {
+    // eslint-disable-next-line no-new-func
+    new Function(codes.javascript)();
+  } catch(e) {
+    output.push({t:"error", v:"❌ " + (e instanceof Error ? e.message : String(e))});
+  } finally {
+    Object.assign(console, orig);
+  }
+  if (!output.length) {
+    addLine("✅ Code executed (no output)", "out-muted");
+  } else {
+    output.forEach(({t,v}) => addLine(v, t==="error"?"out-error":t==="warn"?"out-warn":""));
+  }
+}
+
+function runPython() {
+  let outBuf = "";
+  function outf(text) {
+    outBuf += text;
+    const lines = outBuf.split("\n");
+    const con = document.getElementById("consoleOut");
+    con.innerHTML = "";
+    lines.forEach((l, i) => {
+      if (i < lines.length - 1) {
+        const d = document.createElement("div");
+        d.className = "out-line";
+        d.innerHTML = `<span>${esc(l)}</span>`;
+        con.appendChild(d);
+      }
+    });
+    if (lines[lines.length-1]) {
+      const d = document.createElement("div");
+      d.className = "out-line";
+      d.innerHTML = `<span>${esc(lines[lines.length-1])}</span>`;
+      con.appendChild(d);
+    }
+    con.scrollTop = 9999;
+  }
+  function builtinRead(x) {
+    if (Sk.builtinFiles?.files?.[x] === undefined) throw "File not found: '" + x + "'";
+    return Sk.builtinFiles.files[x];
+  }
+  Sk.configure({ output: outf, read: builtinRead, __future__: Sk.python3 });
+  Sk.misceval.asyncToPromise(() =>
+    Sk.importMainWithBody("<stdin>", false, codes.python, true)
+  ).then(() => {
+    if (!outBuf.trim()) addLine("✅ Code executed (no output)", "out-muted");
+    finishRun();
+  }).catch(e => {
+    addLine(e.toString().replace("SystemError:","").trim(), "out-error");
+    finishRun();
+  });
+}
+
+// ─── TOOLBAR ACTIONS ─────────────────────────────────────────────
+function resetCode() {
+  codes[currentLang] = DEFAULT_CODES[currentLang];
+  document.getElementById("codeEditor").value = codes[currentLang];
+  updateLines();
+  clearOutput();
+  toast("Reset to default");
+}
+
+function downloadCode() {
+  const ext = LANG_META[currentLang].ext;
+  const blob = new Blob([codes[currentLang]], {type:"text/plain"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `main.${ext}`; a.click();
+  URL.revokeObjectURL(url);
+  toast("File downloaded!");
+}
+
+// ─── RESIZE ──────────────────────────────────────────────────────
+function initResize() {
+  const handle = document.getElementById("resizeHandle");
+  const edPane = document.getElementById("editorPane");
+  const main = document.getElementById("mainPanel");
+  let dragging = false, startX, startW;
+  handle.addEventListener("mousedown", e => {
+    dragging = true; startX = e.clientX; startW = edPane.offsetWidth;
+    document.body.style.cursor = "col-resize"; document.body.style.userSelect = "none";
+  });
+  document.addEventListener("mousemove", e => {
+    if (!dragging) return;
+    const dw = e.clientX - startX;
+    const total = main.offsetWidth;
+    const pct = Math.min(75, Math.max(25, ((startW + dw) / total) * 100));
+    edPane.style.width = pct + "%";
+  });
+  document.addEventListener("mouseup", () => {
+    dragging = false; document.body.style.cursor = ""; document.body.style.userSelect = "";
+  });
+}
+
+// ─── AI CHAT ─────────────────────────────────────────────────────
+function toggleChat() {
+  document.getElementById("chatPanel").classList.toggle("open");
+}
+
+function chatKey(e) {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); }
+}
+
+async function sendChat() {
+  const input = document.getElementById("chatInput");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  appendChatMsg("user", text);
+
+  const thinking = appendChatMsg("assistant", '<em class="chat-thinking">Thinking…</em>');
+  try {
+    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        system: `You are CodeForge AI, a helpful coding assistant embedded in a code editor. The user is currently editing ${LANG_META[currentLang].label} code:\n\n\`\`\`${currentLang}\n${codes[currentLang]}\n\`\`\`\n\nBe concise and helpful. Use markdown code blocks when sharing code.`,
+        messages: getChatHistory().concat([{role:"user",content:text}])
+      })
+    });
+    const data = await resp.json();
+    const reply = data.content?.[0]?.text || "Sorry, I couldn't respond right now.";
+    thinking.innerHTML = formatChat(reply);
+    thinking.classList.remove("chat-thinking");
+  } catch {
+    thinking.innerHTML = "Sorry, couldn't connect to AI right now.";
+  }
+  document.getElementById("chatMessages").scrollTop = 9999;
+}
+
+function appendChatMsg(role, html) {
+  const msgs = document.getElementById("chatMessages");
+  const d = document.createElement("div");
+  d.className = `chat-msg ${role}`;
+  d.innerHTML = html;
+  msgs.appendChild(d);
+  msgs.scrollTop = 9999;
+  return d;
+}
+
+function getChatHistory() {
+  const msgs = document.querySelectorAll(".chat-msg");
+  const history = [];
+  msgs.forEach(m => {
+    const role = m.classList.contains("user") ? "user" : "assistant";
+    history.push({role, content: m.textContent});
+  });
+  return history.slice(-10);
+}
+
+function formatChat(text) {
+  return text
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/```(\w*)\n?([\s\S]*?)```/g, '<pre style="background:var(--bg3);padding:8px;border-radius:6px;margin:6px 0;overflow-x:auto;font-size:11px;"><code>$2</code></pre>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+}
+
+// ─── TOAST ───────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
+}
+
+// ─── CLICK OUTSIDE MODAL ─────────────────────────────────────────
+document.getElementById("aboutModal").addEventListener("click", function(e) {
+  if (e.target === this) this.classList.remove("open");
+});
+
+// ─── START ───────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
